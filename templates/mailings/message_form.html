@@ -1,0 +1,12 @@
+{% extends 'mailings/base.html' %}
+
+
+{% block content %}
+<h1>Создать сообщение</h1>
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-primary">Сохранить</button>
+</form>
+<a href="{% url 'mailings:message_list' %}">Назад к списку</a>
+{% endblock %}

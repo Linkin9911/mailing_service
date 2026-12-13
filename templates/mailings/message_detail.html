@@ -1,0 +1,8 @@
+{% extends 'mailings/base.html' %}
+{% block content %}
+    <h1>{{ object.subject }}</h1>
+    <div class="bg-white p-4 rounded mb-3"><pre style="white-space: pre-wrap;">{{ object.body }}</pre></div>
+    <a class="btn btn-outline-secondary" href="{% url 'mailings:message_update' object.pk %}">Изменить</a>
+    <a class="btn btn-outline-danger" href="{% url 'mailings:message_delete' object.pk %}">Удалить</a>
+    <a class="btn btn-outline-primary" href="{% url 'mailings:message_list' %}">К списку</a>
+{% endblock %}

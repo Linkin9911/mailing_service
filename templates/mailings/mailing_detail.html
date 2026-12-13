@@ -1,0 +1,17 @@
+{% extends 'mailings/base.html' %}
+{% block content %}
+    <h1>Рассылка №{{ object.pk }}</h1>
+    <p>Сообщение: {{ object.message.subject }}</p>
+    <p>Начало: {{ object.start_time|date:"d.m.Y H:i" }}</p>
+    <p>Окончание: {{ object.end_time|date:"d.m.Y H:i" }}</p>
+    <p>Статус: {{ object.status }}</p>
+    <p>Получатели: {% for r in object.recipients.all %}{{ r.email }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+
+    <form method="post" action="{% url 'mailings:mailing_send' object.pk %}" class="my-3">
+        {% csrf_token %}
+        <button class="btn btn-primary">Отправить сейчас</button>
+    </form>
+    <a href="{% url 'mailings:mailing_attempts' object.pk %}">История попыток</a> |
+    <a href="{% url 'mailings:mailing_update' object.pk %}">Редактировать</a> |
+    <a href="{% url 'mailings:mailing_delete' object.pk %}">Удалить</a>
+{% endblock %}

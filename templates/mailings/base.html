@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Сервис рассылок{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<nav class="navbar navbar-dark bg-dark mb-4">
+    <div class="container">
+        <a class="navbar-brand" href="{% url 'mailings:home' %}">Сервис рассылок</a>
+        <div>
+            <a class="text-light me-3" href="{% url 'mailings:mailing_list' %}">Рассылки</a>
+            <a class="text-light me-3" href="{% url 'mailings:message_list' %}">Сообщения</a>
+            <a class="text-light" href="{% url 'mailings:recipient_list' %}">Получатели</a>
+        </div>
+    </div>
+</nav>
+<main class="container">
+    {% if messages %}
+        {% for msg in messages %}
+            <div class="alert alert-warning">{{ msg }}</div>
+        {% endfor %}
+    {% endif %}
+    {% block content %}{% endblock %}
+</main>
+</body>
+</html>

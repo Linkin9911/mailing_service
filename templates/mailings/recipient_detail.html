@@ -1,0 +1,10 @@
+{% extends 'mailings/base.html' %}
+{% block title %}{{ object.full_name }}{% endblock %}
+{% block content %}
+    <h1>{{ object.full_name }}</h1>
+    <p><strong>Email:</strong> {{ object.email }}</p>
+    <p><strong>Комментарий:</strong> {{ object.comment|default:'—' }}</p>
+    <a class="btn btn-outline-secondary" href="{% url 'mailings:recipient_update' object.pk %}">Изменить</a>
+    <a class="btn btn-outline-danger" href="{% url 'mailings:recipient_delete' object.pk %}">Удалить</a>
+    <a class="btn btn-outline-primary" href="{% url 'mailings:recipient_list' %}">К списку</a>
+{% endblock %}

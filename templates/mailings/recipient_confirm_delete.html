@@ -1,0 +1,10 @@
+{% extends 'mailings/base.html' %}
+{% block content %}
+    <h1>Удалить получателя?</h1>
+    <p>«{{ object }}» будет удалён безвозвратно.</p>
+    <form method="post">
+        {% csrf_token %}
+        <button class="btn btn-danger">Да, удалить</button>
+        <a class="btn btn-outline-secondary" href="{% url 'mailings:recipient_list' %}">Отмена</a>
+    </form>
+{% endblock %}
