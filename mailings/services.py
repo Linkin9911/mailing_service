@@ -13,6 +13,14 @@ def send_mailing(mailing):
     """
     now = timezone.now()
 
+    if mailing.is_disabled:
+        MailingAttempt.objects.create(
+            mailing=mailing,
+            status='Не успешно',
+            server_response='Рассылка отключена менеджером',
+        )
+        return
+
     # Отправка разрешена только в интервале рассылки
     if not (mailing.start_time <= now <= mailing.end_time):
         raise ValidationError(

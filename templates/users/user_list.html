@@ -1,0 +1,39 @@
+{% extends 'mailings/base.html' %}
+{% block title %}Пользователи{% endblock %}
+
+{% block content %}
+<h2>Пользователи сервиса</h2>
+
+<table class="table">
+    <thead>
+        <tr><th>Логин</th><th>Email</th><th>Роль</th><th>Статус</th><th>Действие</th></tr>
+    </thead>
+    <tbody>
+        {% for u in users %}
+        <tr>
+            <td>{{ u.username }}</td>
+            <td>{{ u.email|default:"—" }}</td>
+            <td>{{ u.get_role_display }}</td>
+            <td>
+                {% if u.is_blocked %}
+                    <span class="badge bg-danger">Заблокирован</span>
+                {% elif u.is_active %}
+                    <span class="badge bg-success">Активен</span>
+                {% else %}
+                    <span class="badge bg-secondary">Не подтверждён</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if u != user and not u.is_superuser %}
+                    {% if u.is_blocked %}
+                        <a href="{% url 'users:user_block' u.pk %}" class="btn btn-sm btn-success">Разблокировать</a>
+                    {% else %}
+                        <a href="{% url 'users:user_block' u.pk %}" class="btn btn-sm btn-danger">Заблокировать</a>
+                    {% endif %}
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

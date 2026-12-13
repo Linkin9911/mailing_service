@@ -18,6 +18,14 @@
                 <td>{{ mailing.start_time|date:"d.m.Y H:i" }}</td>
                 <td>{{ mailing.end_time|date:"d.m.Y H:i" }}</td>
                 <td>{{ mailing.status }}</td>
+                <td>
+                    {% if user.is_manager and not mailing.is_disabled %}
+                        <a href="{% url 'mailings:mailing_disable' mailing.pk %}"
+                           class="btn btn-sm btn-warning">Отключить</a>
+                    {% elif mailing.is_disabled %}
+                        <span class="badge bg-dark">Отключена менеджером</span>
+                    {% endif %}
+                </td>
             </tr>
             {% endfor %}
         </tbody>

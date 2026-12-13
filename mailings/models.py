@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from users.models import User
 
 
 class Recipient(models.Model):
@@ -45,8 +46,6 @@ class Message(models.Model):
 
 
 class Mailing(models.Model):
-    """Рассылка."""
-
     class Status(models.TextChoices):
         CREATED = 'Создана', 'Создана'
         STARTED = 'Запущена', 'Запущена'
@@ -60,6 +59,8 @@ class Mailing(models.Model):
         default=Status.CREATED,
         verbose_name='Статус',
     )
+    is_disabled = models.BooleanField('Отключена менеджером', default=False)  # <-- вот здесь
+
     message = models.ForeignKey(
         Message,
         on_delete=models.CASCADE,

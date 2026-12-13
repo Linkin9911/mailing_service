@@ -1,16 +1,64 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.cache import cache
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.utils.cache import patch_cache_control
+from django.views.decorators.cache import cache_page
 from django.views.generic import (
     CreateView, DeleteView, DetailView, ListView, UpdateView,
 )
-from django.core.exceptions import ValidationError
 
 from .forms import MailingForm, MessageForm, RecipientForm
 from .models import Mailing, MailingAttempt, Message, Recipient
 from .services import send_mailing
 
 
+# ---------- Миксины прав доступа ----------
+
+class OwnerListMixin(LoginRequiredMixin):
+    """Список: менеджер видит всё, пользователь — только своё."""
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if self.request.user.is_manager:
+            return qs
+        return qs.filter(owner=self.request.user)
+
+
+class OwnerObjectMixin(LoginRequiredMixin):
+    """Просмотр карточки: владелец или менеджер."""
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if obj.owner != self.request.user and not self.request.user.is_manager:
+            raise PermissionDenied('Вы можете просматривать только свои данные.')
+        return obj
+
+
+class OwnerEditMixin(LoginRequiredMixin):
+    """Изменение и удаление: только владелец (менеджер не редактирует чужое)."""
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if obj.owner != self.request.user:
+            raise PermissionDenied('Редактировать можно только свои данные.')
+        return obj
+
+
+class CacheControlMixin:
+    """Добавляет заголовок Cache-Control к ответу (клиентское кеширование)."""
+    cache_timeout = 60
+
+    def dispatch(self, request, *args, **kwargs):
+        response = super().dispatch(request, *args, **kwargs)
+        patch_cache_control(response, max_age=self.cache_timeout)
+        return response
+
+
+# ---------- Главная страница ----------
+
+@cache_page(60 * 5)  # кешируем на 5 минут
 def home(request):
     total_mailings = Mailing.objects.count()
     active_mailings = Mailing.objects.filter(status=Mailing.Status.STARTED).count()
@@ -24,17 +72,17 @@ def home(request):
 
 # ---------- Получатели ----------
 
-class RecipientListView(ListView):
+class RecipientListView(OwnerListMixin, ListView):
     model = Recipient
     template_name = 'mailings/recipient_list.html'
 
 
-class RecipientDetailView(DetailView):
+class RecipientDetailView(OwnerObjectMixin, DetailView):
     model = Recipient
     template_name = 'mailings/recipient_detail.html'
 
 
-class RecipientCreateView(CreateView):
+class RecipientCreateView(LoginRequiredMixin, CreateView):
     model = Recipient
     form_class = RecipientForm
     template_name = 'mailings/recipient_form.html'
@@ -45,14 +93,14 @@ class RecipientCreateView(CreateView):
         return super().form_valid(form)
 
 
-class RecipientUpdateView(UpdateView):
+class RecipientUpdateView(OwnerEditMixin, UpdateView):
     model = Recipient
     form_class = RecipientForm
     template_name = 'mailings/recipient_form.html'
     success_url = reverse_lazy('mailings:recipient_list')
 
 
-class RecipientDeleteView(DeleteView):
+class RecipientDeleteView(OwnerEditMixin, DeleteView):
     model = Recipient
     template_name = 'mailings/recipient_confirm_delete.html'
     success_url = reverse_lazy('mailings:recipient_list')
@@ -60,17 +108,17 @@ class RecipientDeleteView(DeleteView):
 
 # ---------- Сообщения ----------
 
-class MessageListView(ListView):
+class MessageListView(OwnerListMixin, ListView):
     model = Message
     template_name = 'mailings/message_list.html'
 
 
-class MessageDetailView(DetailView):
+class MessageDetailView(OwnerObjectMixin, DetailView):
     model = Message
     template_name = 'mailings/message_detail.html'
 
 
-class MessageCreateView(CreateView):
+class MessageCreateView(LoginRequiredMixin, CreateView):
     model = Message
     form_class = MessageForm
     template_name = 'mailings/message_form.html'
@@ -81,14 +129,14 @@ class MessageCreateView(CreateView):
         return super().form_valid(form)
 
 
-class MessageUpdateView(UpdateView):
+class MessageUpdateView(OwnerEditMixin, UpdateView):
     model = Message
     form_class = MessageForm
     template_name = 'mailings/message_form.html'
     success_url = reverse_lazy('mailings:message_list')
 
 
-class MessageDeleteView(DeleteView):
+class MessageDeleteView(OwnerEditMixin, DeleteView):
     model = Message
     template_name = 'mailings/message_confirm_delete.html'
     success_url = reverse_lazy('mailings:message_list')
@@ -96,12 +144,9 @@ class MessageDeleteView(DeleteView):
 
 # ---------- Рассылки ----------
 
-class MailingListView(ListView):
+class MailingListView(CacheControlMixin, OwnerListMixin, ListView):
     model = Mailing
     template_name = 'mailings/mailing_list.html'
-
-    def get_queryset(self):
-        return Mailing.objects.all()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -111,7 +156,7 @@ class MailingListView(ListView):
         return context
 
 
-class MailingDetailView(DetailView):
+class MailingDetailView(OwnerObjectMixin, DetailView):
     model = Mailing
     template_name = 'mailings/mailing_detail.html'
 
@@ -121,7 +166,7 @@ class MailingDetailView(DetailView):
         return obj
 
 
-class MailingCreateView(CreateView):
+class MailingCreateView(LoginRequiredMixin, CreateView):
     model = Mailing
     form_class = MailingForm
     template_name = 'mailings/mailing_form.html'
@@ -132,14 +177,14 @@ class MailingCreateView(CreateView):
         return super().form_valid(form)
 
 
-class MailingUpdateView(UpdateView):
+class MailingUpdateView(OwnerEditMixin, UpdateView):
     model = Mailing
     form_class = MailingForm
     template_name = 'mailings/mailing_form.html'
     success_url = reverse_lazy('mailings:mailing_list')
 
 
-class MailingDeleteView(DeleteView):
+class MailingDeleteView(OwnerEditMixin, DeleteView):
     model = Mailing
     template_name = 'mailings/mailing_confirm_delete.html'
     success_url = reverse_lazy('mailings:mailing_list')
@@ -147,7 +192,7 @@ class MailingDeleteView(DeleteView):
 
 # ---------- Попытки и отправка ----------
 
-class MailingAttemptsView(DetailView):
+class MailingAttemptsView(OwnerObjectMixin, DetailView):
     model = Mailing
     template_name = 'mailings/mailing_attempts.html'
 
@@ -157,9 +202,12 @@ class MailingAttemptsView(DetailView):
         return context
 
 
+@login_required
 def mailing_send(request, pk):
     """Ручная отправка рассылки по требованию."""
     mailing = get_object_or_404(Mailing, pk=pk)
+    if mailing.owner != request.user and not request.user.is_manager:
+        raise PermissionDenied('Отправлять можно только свои рассылки.')
     try:
         success, failed = send_mailing(mailing)
         messages.success(
@@ -169,3 +217,35 @@ def mailing_send(request, pk):
     except ValidationError as error:
         messages.error(request, error.messages[0])
     return redirect('mailings:mailing_detail', pk=pk)
+
+
+@login_required
+def statistics(request):
+    user_mailings = Mailing.objects.filter(owner=request.user)
+
+    cache_key = f'stats_user_{request.user.pk}'
+    stats = cache.get(cache_key)
+
+    if stats is None:
+        stats = MailingAttempt.objects.filter(mailing__in=user_mailings).aggregate(
+            total_sent=Count('id'),
+            successful=Count('id', filter=Q(status='Успешно')),
+            failed=Count('id', filter=Q(status='Не успешно')),
+        )
+        cache.set(cache_key, stats, 60 * 5)
+
+    context = {
+        'stats': stats,
+        'total_mailings': user_mailings.count(),
+    }
+    return render(request, 'mailings/statistics.html', context)
+
+
+@login_required
+def mailing_disable(request, pk):
+    mailing = get_object_or_404(Mailing, pk=pk)
+    if not request.user.is_manager:
+        raise PermissionDenied('Только менеджер может отключать рассылки.')
+    mailing.is_disabled = True
+    mailing.save()
+    return redirect('mailings:mailing_list')
