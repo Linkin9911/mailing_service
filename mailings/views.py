@@ -5,7 +5,7 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils.cache import patch_cache_control
 from django.views.decorators.cache import cache_page
 from django.views.generic import (
@@ -56,6 +56,25 @@ class CacheControlMixin:
         return response
 
 
+class FormTitleMixin:
+    """
+    Передаёт в шаблон флаг is_edit, готовый заголовок
+    «Создание/Редактирование» и адрес кнопки «Назад к списку».
+    """
+    create_title = ''
+    edit_title = ''
+    list_url_name = ''
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        is_edit = isinstance(self, UpdateView)
+        context['is_edit'] = is_edit
+        context['form_title'] = self.edit_title if is_edit else self.create_title
+        if self.list_url_name:
+            context['back_url'] = reverse(self.list_url_name)
+        return context
+
+
 # ---------- Главная страница ----------
 
 @cache_page(60 * 5)  # кешируем на 5 минут
@@ -82,28 +101,35 @@ class RecipientDetailView(OwnerObjectMixin, DetailView):
     template_name = 'mailings/recipient_detail.html'
 
 
-class RecipientCreateView(LoginRequiredMixin, CreateView):
+class RecipientCreateView(FormTitleMixin, LoginRequiredMixin, CreateView):
     model = Recipient
     form_class = RecipientForm
     template_name = 'mailings/recipient_form.html'
     success_url = reverse_lazy('mailings:recipient_list')
+    create_title = 'Создание получателя'
+    edit_title = 'Редактирование получателя'
+    list_url_name = 'mailings:recipient_list'
 
     def form_valid(self, form):
         form.instance.owner = self.request.user
         return super().form_valid(form)
 
 
-class RecipientUpdateView(OwnerEditMixin, UpdateView):
+class RecipientUpdateView(FormTitleMixin, OwnerEditMixin, UpdateView):
     model = Recipient
     form_class = RecipientForm
     template_name = 'mailings/recipient_form.html'
     success_url = reverse_lazy('mailings:recipient_list')
+    create_title = 'Создание получателя'
+    edit_title = 'Редактирование получателя'
+    list_url_name = 'mailings:recipient_list'
 
 
-class RecipientDeleteView(OwnerEditMixin, DeleteView):
+class RecipientDeleteView(FormTitleMixin, OwnerEditMixin, DeleteView):
     model = Recipient
     template_name = 'mailings/recipient_confirm_delete.html'
     success_url = reverse_lazy('mailings:recipient_list')
+    list_url_name = 'mailings:recipient_list'
 
 
 # ---------- Сообщения ----------
@@ -118,28 +144,35 @@ class MessageDetailView(OwnerObjectMixin, DetailView):
     template_name = 'mailings/message_detail.html'
 
 
-class MessageCreateView(LoginRequiredMixin, CreateView):
+class MessageCreateView(FormTitleMixin, LoginRequiredMixin, CreateView):
     model = Message
     form_class = MessageForm
     template_name = 'mailings/message_form.html'
     success_url = reverse_lazy('mailings:message_list')
+    create_title = 'Создание сообщения'
+    edit_title = 'Редактирование сообщения'
+    list_url_name = 'mailings:message_list'
 
     def form_valid(self, form):
         form.instance.owner = self.request.user
         return super().form_valid(form)
 
 
-class MessageUpdateView(OwnerEditMixin, UpdateView):
+class MessageUpdateView(FormTitleMixin, OwnerEditMixin, UpdateView):
     model = Message
     form_class = MessageForm
     template_name = 'mailings/message_form.html'
     success_url = reverse_lazy('mailings:message_list')
+    create_title = 'Создание сообщения'
+    edit_title = 'Редактирование сообщения'
+    list_url_name = 'mailings:message_list'
 
 
-class MessageDeleteView(OwnerEditMixin, DeleteView):
+class MessageDeleteView(FormTitleMixin, OwnerEditMixin, DeleteView):
     model = Message
     template_name = 'mailings/message_confirm_delete.html'
     success_url = reverse_lazy('mailings:message_list')
+    list_url_name = 'mailings:message_list'
 
 
 # ---------- Рассылки ----------
@@ -166,28 +199,35 @@ class MailingDetailView(OwnerObjectMixin, DetailView):
         return obj
 
 
-class MailingCreateView(LoginRequiredMixin, CreateView):
+class MailingCreateView(FormTitleMixin, LoginRequiredMixin, CreateView):
     model = Mailing
     form_class = MailingForm
     template_name = 'mailings/mailing_form.html'
     success_url = reverse_lazy('mailings:mailing_list')
+    create_title = 'Создание рассылки'
+    edit_title = 'Редактирование рассылки'
+    list_url_name = 'mailings:mailing_list'
 
     def form_valid(self, form):
         form.instance.owner = self.request.user
         return super().form_valid(form)
 
 
-class MailingUpdateView(OwnerEditMixin, UpdateView):
+class MailingUpdateView(FormTitleMixin, OwnerEditMixin, UpdateView):
     model = Mailing
     form_class = MailingForm
     template_name = 'mailings/mailing_form.html'
     success_url = reverse_lazy('mailings:mailing_list')
+    create_title = 'Создание рассылки'
+    edit_title = 'Редактирование рассылки'
+    list_url_name = 'mailings:mailing_list'
 
 
-class MailingDeleteView(OwnerEditMixin, DeleteView):
+class MailingDeleteView(FormTitleMixin, OwnerEditMixin, DeleteView):
     model = Mailing
     template_name = 'mailings/mailing_confirm_delete.html'
     success_url = reverse_lazy('mailings:mailing_list')
+    list_url_name = 'mailings:mailing_list'
 
 
 # ---------- Попытки и отправка ----------

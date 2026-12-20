@@ -1,10 +1,13 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Title</title>
-</head>
-<body>
+{% extends 'mailings/base.html' %}
 
-</body>
-</html>
+{% block title %}Удаление сообщения{% endblock %}
+
+{% block content %}
+    <h1>Удалить сообщение «{{ object }}»?</h1>
+    <p>Действие необратимо.</p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Да, удалить</button>
+        <a href="{% url 'mailings:message_list' %}" class="btn btn-secondary">Отмена</a>
+    </form>
+{% endblock %}
